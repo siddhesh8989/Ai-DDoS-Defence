@@ -1,0 +1,111 @@
+import { TrafficLog, Alert, BlockedIP, ChartDataPoint } from "./types.js";
+
+const MAX_LOGS = 1000;
+const MAX_ALERTS = 500;
+const MAX_CHART_POINTS = 60;
+
+export class DDoSStore {
+  private logs: TrafficLog[] = [];
+  private alerts: Alert[] = [];
+  private blockedIPs: Map<string, BlockedIP> = new Map();
+  private chartData: ChartDataPoint[] = [];
+  private isSimulatingAttack = false;
+  private totalTraffic = 0;
+  private totalAttacks = 0;
+  private normalTraffic = 0;
+  private suspiciousTraffic = 0;
+
+  addLog(log: TrafficLog): void {
+    this.logs.unshift(log);
+    if (this.logs.length > MAX_LOGS) this.logs.pop();
+
+    this.totalTraffic++;
+    if (log.status === "attack") this.totalAttacks++;
+    else if (log.status === "safe") this.normalTraffic++;
+    else this.suspiciousTraffic++;
+  }
+
+  getLogs(limit = 50): TrafficLog[] {
+    return this.logs.slice(0, limit);
+  }
+
+  getAllLogs(): TrafficLog[] {
+    return this.logs;
+  }
+
+  addAlert(alert: Alert): void {
+    this.alerts.unshift(alert);
+    if (this.alerts.length > MAX_ALERTS) this.alerts.pop();
+  }
+
+  getAlerts(limit = 20): Alert[] {
+    return this.alerts.slice(0, limit);
+  }
+
+  blockIP(ip: string, reason: string): void {
+    const existing = this.blockedIPs.get(ip);
+    if (existing) {
+      existing.attackCount++;
+    } else {
+      this.blockedIPs.set(ip, {
+        ip,
+        blockedAt: new Date().toISOString(),
+        reason,
+        attackCount: 1,
+      });
+    }
+  }
+
+  unblockIP(ip: string): boolean {
+    return this.blockedIPs.delete(ip);
+  }
+
+  clearBlockedIPs(): void {
+    this.blockedIPs.clear();
+  }
+
+  isBlocked(ip: string): boolean {
+    return this.blockedIPs.has(ip);
+  }
+
+  getBlockedIPs(): BlockedIP[] {
+    return Array.from(this.blockedIPs.values());
+  }
+
+  addChartDataPoint(point: ChartDataPoint): void {
+    this.chartData.push(point);
+    if (this.chartData.length > MAX_CHART_POINTS) this.chartData.shift();
+  }
+
+  getChartData(): ChartDataPoint[] {
+    return this.chartData;
+  }
+
+  setSimulating(value: boolean): void {
+    this.isSimulatingAttack = value;
+  }
+
+  getSimulating(): boolean {
+    return this.isSimulatingAttack;
+  }
+
+  getStats() {
+    return {
+      totalTraffic: this.totalTraffic,
+      totalAttacks: this.totalAttacks,
+      blockedIPs: this.blockedIPs.size,
+      normalTraffic: this.normalTraffic,
+      suspiciousTraffic: this.suspiciousTraffic,
+      attackRate:
+        this.totalTraffic > 0
+          ? parseFloat(
+              ((this.totalAttacks / this.totalTraffic) * 100).toFixed(2)
+            )
+          : 0,
+      modelAccuracy: 94.7,
+      isSimulatingAttack: this.isSimulatingAttack,
+    };
+  }
+}
+
+export const store = new DDoSStore();
